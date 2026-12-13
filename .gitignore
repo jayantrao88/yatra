@@ -1,0 +1,10 @@
+# Real trip files hold names, plans and partial references; only the encrypted build goes public.
+trips/*.json
+!trips/example.json
+# The repo is public; agent notes name trips, links and people, so they stay on the Mac.
+AGENTS.md
+CLAUDE.md
+HANDOFF.md
+open_items.md
+CORRECTIONS.md
+.DS_Store

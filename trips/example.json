@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "slug": "replace0me",
+  "title": "Example trip",
+  "subtitle": "Sat 1 - Sun 2 May 2027 · 3 people",
+  "timezone": "Asia/Kolkata",
+  "updated": "1 Jan 2027",
+  "changes": [{ "date": "1 Jan 2027", "items": ["Newest update first. The app shows the newest entry as a banner until dismissed."] }],
+  "people": [
+    { "id": "asha", "name": "Asha" },
+    { "id": "ravi", "name": "Ravi" },
+    { "id": "meera", "name": "Meera" }
+  ],
+  "groups": [
+    { "id": "drivers", "name": "Asha & Ravi", "members": ["asha", "ravi"] }
+  ],
+  "places": {
+    "hotel": { "name": "Hotel", "q": "Hotel name, town" },
+    "temple": { "name": "Main temple", "q": "Temple name, town" }
+  },
+  "days": [
+    {
+      "date": "2027-05-01",
+      "label": "Sat 1",
+      "title": "Sat 1 May: arrive",
+      "summary": "Short description of the day. **Bold** and - bullets work.",
+      "night": "Hotel (booked)",
+      "items": [
+        { "time": "09:00", "end": "11:00", "title": "Drive to town", "who": ["drivers"], "notes": "Who: a person id or a group id. Leave out for everyone." },
+        { "time": "12:00", "title": "Temple darshan", "place": "temple", "status": "booked", "notes": "status: booked, todo, arrange, tbd or optional." }
+      ]
+    }
+  ],
+  "bookings": [
+    { "title": "Hotel", "when": "Sat 1 May, 1 night", "status": "booked", "ref": "XXXX1234", "ticket": "Asha (email)" }
+  ],
+  "contacts": [{ "name": "Hotel front desk", "phone": "+91 00000 00000" }],
+  "info": [{ "title": "Carry", "body": "- ID card\n- Cash" }],
+  "checklists": [{ "id": "pack", "title": "Packing", "items": [{ "text": "ID card" }, { "text": "Charger", "who": ["meera"] }] }]
+}

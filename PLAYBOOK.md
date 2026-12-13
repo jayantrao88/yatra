@@ -1,0 +1,45 @@
+# Playbook
+
+## Update a trip (most common)
+1. Edit `trips/<id>.json`. Bump `"updated"` and add a new entry at the **top** of `"changes"` describing what changed in plain words. This is what the family sees in the banner.
+2. Run `node build.mjs <id>` and type the trip password. If you type a different password from last time, the build asks before changing it.
+3. Check locally (optional): `python3 -m http.server 8765 --bind 127.0.0.1 --directory docs`, then open `http://localhost:8765/t/<slug>/`.
+4. Commit and push `docs/` (only when the user asks). Pages updates in about 1 minute. Phones pick it up the next time the app is opened online.
+
+**Check:** `grep -c "<a real name>" docs/t/<slug>/index.html` must print 0. The page must contain only ciphertext.
+
+## Start a new trip
+1. Copy `trips/example.json` to `trips/<place>-<yyyy>-<mm>.json`.
+2. Set a new random slug: `node -e "console.log(require('crypto').randomBytes(4).toString('hex'))"`. **Never change a slug once its link is shared.**
+3. Fill it in from the trip's itinerary. Reuse the same person ids as earlier trips where the person is the same (e.g. `asha`); later features may rely on this.
+4. Pick a new password (a short phrase of 3–4 words is easy to share by voice). Build, push, then share the link and password in that trip's own WhatsApp group, not another trip's.
+
+## Remove someone from a trip
+Rebuild with a new password and share it with everyone else. Everyone re-enters it once.
+
+## Trip file format (`schema: 1`)
+Top level: `schema` (1), `slug`, `title`, `subtitle`, `timezone` (IANA, e.g. `Asia/Kolkata`), `updated`, `changes`, `people`, `groups`, `places`, `days`, `bookings`, `contacts`, `info`, `checklists`. Unknown fields are ignored by the app, so adding optional fields later doesn't break old trips.
+
+| Field | Shape | Notes |
+|---|---|---|
+| `changes` | `[{date, items: [text]}]`, newest first | The newest entry shows as a banner until dismissed; all entries are listed under Info |
+| `people` | `[{id, name}]` | ids are lowercase, stable across trips |
+| `groups` | `[{id, name, members: [personId]}]` | e.g. "Bengaluru 7"; used in `who` |
+| `places` | `{id: {name, q}}` | `q` is the Google Maps search text |
+| `days[]` | `{date: "YYYY-MM-DD", label, title, summary, night, items}` | `summary` supports the small markdown below |
+| `days[].items[]` | `{time, end, title, who, place, status, notes}` | `time` "HH:MM" (a leading "~" is fine). Leave out `who` for everyone |
+| `bookings[]` | `{title, when, who, status, ref, ticket, notes}` | `ref` must be masked; `ticket` says who holds it |
+| `contacts[]` | `{name, role, phone}` | becomes a tap-to-call button |
+| `info[]` | `{title, body}` | collapsible sections |
+| `checklists[]` | `{id, title, items: [{text, who, due}]}` | ticks are saved per phone, keyed by item text |
+
+- `status`: `booked`, `todo` ("To book"), `arrange`, `tbd` ("To decide"), `optional`, `cancelled`.
+- Small markdown in `notes`, `summary`, `body` and change items: `**bold**`, lines starting with `- ` become bullets, `[text](https://…)` links, `\n` for new lines.
+
+## Gotchas
+- **Secure page needed:** the unlock uses the browser's crypto, which only works on https or localhost. `file://` won't work.
+- **iPhone:** each home-screen icon keeps its own storage. Tell people to unlock all their trips from inside the same icon.
+- **Old copy offline:** a phone shows its cached copy until it opens the app online once. The "updated" date in the header tells people which version they have.
+- **The build refuses 12-digit numbers** (to catch Aadhaar). Mask them; don't work around the check.
+- **Browser screenshots in the Cursor browser tool lag one frame** after DOM changes. Take a second screenshot before concluding something didn't render.
+- **Don't put the password in any file, commit message or chat.** `TRIP_PASSWORD=… node build.mjs` exists for testing with throwaway passwords only.
