@@ -26,8 +26,39 @@ function copyShell() {
     if (!fs.existsSync(file)) fs.writeFileSync(file, iconPng(size));
   }
   fs.cpSync(APP, OUT, { recursive: true });
+  const tripsDir = path.join(OUT, "t");
+  if (fs.existsSync(tripsDir)) {
+    for (const slug of fs.readdirSync(tripsDir)) {
+      if (fs.statSync(path.join(tripsDir, slug)).isDirectory()) {
+        fs.writeFileSync(path.join(tripsDir, slug, "manifest.webmanifest"), tripManifest());
+      }
+    }
+  }
   fs.writeFileSync(path.join(OUT, ".nojekyll"), "");
   fs.writeFileSync(path.join(OUT, "robots.txt"), "User-agent: *\nDisallow: /\n");
+}
+
+// Per-trip manifest: a home-screen icon added from a trip opens that trip, while the scope
+// covers the whole site so "My trips" and other trips stay inside the installed app.
+function tripManifest() {
+  return JSON.stringify(
+    {
+      name: "Family Trips",
+      short_name: "Trips",
+      id: "./",
+      start_url: "./",
+      scope: "../../",
+      display: "standalone",
+      background_color: "#fffaf3",
+      theme_color: "#9a3412",
+      icons: [
+        { src: "../../icons/icon-192.png", sizes: "192x192", type: "image/png" },
+        { src: "../../icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      ],
+    },
+    null,
+    2
+  );
 }
 
 function validate(trip) {
@@ -124,7 +155,7 @@ function tripHtml(payload) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Trip</title>
-<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="../../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../../icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -176,6 +207,7 @@ async function buildTrip(tripId) {
   const payload = { slug: trip.slug, ...encrypt(JSON.stringify(trip), password, salt) };
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, tripHtml(payload));
+  fs.writeFileSync(path.join(path.dirname(outFile), "manifest.webmanifest"), tripManifest());
   console.log(`Built ${path.relative(ROOT, outFile)} (link: <site>/t/${trip.slug}/)`);
 }
 

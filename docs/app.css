@@ -211,5 +211,8 @@ summary { font-weight: 600; cursor: pointer; }
   a { color: inherit; text-decoration: none; }
 }
 
+.open-link { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1.2rem; }
+.open-link input { font: inherit; padding: 0.7rem; border: 1px solid var(--line); border-radius: 10px; }
+
 .trip { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .trip a { text-decoration: none; color: inherit; flex: 1; }

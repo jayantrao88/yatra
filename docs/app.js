@@ -64,6 +64,9 @@
   // ---------- Trip page ----------
   const payload = JSON.parse(payloadEl.textContent);
   const slug = payload.slug;
+  // Pages built before 14 Dec link the site-wide manifest; point them at the trip's own one.
+  const manifestLink = $('link[rel="manifest"]');
+  if (manifestLink) manifestLink.href = new URL(`t/${slug}/manifest.webmanifest`, ROOT).href;
   const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const b64e = (u8) => btoa(String.fromCharCode(...u8));
   const keyStoreName = `trip:key:${slug}`;
@@ -442,7 +445,25 @@
       .join("");
     app.innerHTML = `
       <header class="top"><h1>My trips</h1><div class="sub">Only trips opened on this phone are listed.</div></header>
-      <main>${cards ? `<ul class="trips">${cards}</ul>` : `<p>No trips on this phone yet. Open the trip link your organiser sent and enter its password.</p>`}</main>`;
+      <main>
+        ${cards ? `<ul class="trips">${cards}</ul>` : `<p>No trips here yet.</p>`}
+        <form class="card open-link" id="open">
+          <label for="link"><strong>Open a trip</strong><br><span class="small">Paste the trip link from WhatsApp.</span></label>
+          <input id="link" type="url" inputmode="url" autocomplete="off" placeholder="https://…/t/…" required>
+          <button type="submit" class="primary">Open</button>
+          <p class="error" id="linkerr"></p>
+        </form>
+      </main>`;
+    $("#open").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = $("#link").value.trim();
+      const m = text.match(/\/t\/([a-z0-9]{6,})/i) || text.match(/^([a-z0-9]{6,})$/i);
+      if (!m) {
+        $("#linkerr").textContent = "That doesn't look like a trip link. Copy the whole link from WhatsApp.";
+        return;
+      }
+      location.href = new URL(`t/${m[1].toLowerCase()}/`, ROOT).href;
+    });
     app.onclick = (e) => {
       const s = e.target.dataset.remove;
       if (!s || !confirm("Remove this trip from this phone? You'll need the link and password to open it again.")) return;

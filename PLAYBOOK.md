@@ -38,7 +38,7 @@ Top level: `schema` (1), `slug`, `title`, `subtitle`, `timezone` (IANA, e.g. `As
 
 ## Gotchas
 - **Secure page needed:** the unlock uses the browser's crypto, which only works on https or localhost. `file://` won't work.
-- **iPhone:** each home-screen icon keeps its own storage. Tell people to unlock all their trips from inside the same icon.
+- **iPhone:** a home-screen icon has its own storage, separate from Safari, so a password saved in Safari doesn't carry over. Each trip page has its own manifest, so the icon opens that trip and asks for the password once inside the icon. Icons opened at the "My trips" page show a "paste a trip link" box. Unlock other trips from inside the same icon.
 - **Old copy offline:** a phone shows its cached copy until it opens the app online once. The "updated" date in the header tells people which version they have.
 - **The build refuses 12-digit numbers** (to catch Aadhaar). Mask them; don't work around the check.
 - **Browser screenshots in the Cursor browser tool lag one frame** after DOM changes. Take a second screenshot before concluding something didn't render.
