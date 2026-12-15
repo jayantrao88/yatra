@@ -2,6 +2,12 @@
   const $ = (sel, el = document) => el.querySelector(sel);
   const app = $("#app");
   const ROOT = new URL(document.body.dataset.root || "./", location.href);
+  // Android draws viewport-fit=cover pages under its navigation bar without reporting the inset,
+  // which hides the bottom tab bar. Only iOS needs cover (for the notch and home indicator).
+  if (/Android/i.test(navigator.userAgent)) {
+    const vp = $('meta[name="viewport"]');
+    if (vp) vp.content = vp.content.replace(/,\s*viewport-fit=cover/, "");
+  }
 
   const store = {
     get(k, d) {
