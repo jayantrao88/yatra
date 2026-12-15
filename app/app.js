@@ -257,9 +257,10 @@
       return hidden ? `<button class="soft-link" data-act="toggle-all">Show everyone's plan (${hidden} more)</button>` : "";
     }
 
+    const changeKey = (c) => [c.date].concat(c.items || []).join("\n");
     function newsBanner() {
       const latest = (trip.changes || [])[0];
-      if (!latest || store.get(seenKey, "") === latest.date) return "";
+      if (!latest || store.get(seenKey, "") === changeKey(latest)) return "";
       return `<div class="news">
         <span class="news-ic">${ICON.sparkle}</span>
         <div class="news-body"><b>What's new</b> <span class="muted">· ${esc(latest.date)}</span>
@@ -518,7 +519,7 @@
       } else {
         const act = t.dataset.act;
         if (act === "toggle-all") prefs.showAll = !prefs.showAll;
-        else if (act === "seen") store.set(seenKey, trip.changes[0].date);
+        else if (act === "seen") store.set(seenKey, changeKey(trip.changes[0]));
         else if (act === "who") ui.sheet = "who";
         else if (act === "menu") ui.sheet = "menu";
         else if (act === "close") {
