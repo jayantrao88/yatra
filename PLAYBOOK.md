@@ -37,6 +37,7 @@ Top level: `schema` (1), `slug`, `title`, `subtitle`, `timezone` (IANA, e.g. `As
 - Small markdown in `notes`, `summary`, `body` and change items: `**bold**`, lines starting with `- ` become bullets, `[text](https://…)` links, `\n` for new lines.
 
 ## Gotchas
+- **Icons:** `app/icons/icon-{180,192,512}.png` are hand-made (gopuram). The build only draws a fallback pin if one is missing. Phones keep the icon from when it was added; re-add to see a change.
 - **Secure page needed:** the unlock uses the browser's crypto, which only works on https or localhost. `file://` won't work.
 - **iPhone:** a home-screen icon has its own storage, separate from Safari, so a password saved in Safari doesn't carry over. Each trip page has its own manifest, so the icon opens that trip and asks for the password once inside the icon. Icons opened at the "My trips" page show a "paste a trip link" box. Unlock other trips from inside the same icon.
 - **Old copy offline:** a phone shows its cached copy until it opens the app online once. The "updated" date in the header tells people which version they have.
