@@ -27,7 +27,9 @@
   if ("serviceWorker" in navigator) navigator.serviceWorker.register(new URL("sw.js", ROOT)).catch(() => {});
 
   const SIZES = [17, 19, 22];
-  const applySize = () => (document.documentElement.style.fontSize = SIZES[store.get("trips:size", 0) % SIZES.length] + "px");
+  const SIZE_NAMES = ["Normal", "Large", "Extra large"];
+  const sizeIdx = () => store.get("trips:size", 0) % SIZES.length;
+  const applySize = () => (document.documentElement.style.fontSize = SIZES[sizeIdx()] + "px");
   applySize();
 
   const esc = (s) =>
@@ -57,6 +59,27 @@
     if (list) out.push(`<ul>${list.join("")}</ul>`);
     return out.join("");
   }
+  const mdInline = (text) => md(text).replace(/^<p>|<\/p>$/g, "");
+
+  const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+  const ICON = {
+    plan: svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+    bookings: svg('<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M15 7v2M15 11v2M15 15v2"/>'),
+    info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>'),
+    checklist: svg('<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M8 12l3 3 5-6"/>'),
+    more: svg('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
+    pin: svg('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
+    phone: svg('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'),
+    moon: svg('<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'),
+    chevron: svg('<path d="M6 9l6 6 6-6"/>'),
+    close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+    user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+    trips: svg('<path d="M4 7h16M4 12h16M4 17h10"/>'),
+    text: svg('<path d="M4 18L9 6l5 12M5.5 14h7M16 18l2.5-6 2.5 6M16.8 16h3.4"/>'),
+    print: svg('<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>'),
+    lock: svg('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+    sparkle: svg('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>'),
+  };
 
   const payloadEl = $("#payload");
   if (!payloadEl) return launcher();
@@ -96,7 +119,7 @@
 
   async function start() {
     if (!window.crypto || !crypto.subtle) {
-      app.innerHTML = `<div class="lock"><p>This page needs a secure (https) link. Open the link your organiser sent.</p></div>`;
+      app.innerHTML = `<div class="welcome"><p>This page needs a secure (https) link. Open the link your organiser sent.</p></div>`;
       return;
     }
     const saved = store.get(keyStoreName, null);
@@ -114,14 +137,15 @@
 
   function lockScreen(error) {
     app.innerHTML = `
-      <form class="lock" id="unlock">
-        <h1>Family trip</h1>
-        <p>Enter the trip password your organiser shared.</p>
-        <input type="password" id="pw" autocomplete="current-password" placeholder="Password" required autofocus>
-        <label class="check"><input type="checkbox" id="rem" checked> Remember on this phone</label>
+      <form class="welcome" id="unlock">
+        <img class="app-icon" src="${new URL("icons/icon-192.png", ROOT).href}" alt="">
+        <h1>Welcome</h1>
+        <p class="muted">Enter the trip password shared in the family WhatsApp group.</p>
+        <input type="password" id="pw" autocomplete="current-password" placeholder="Trip password" required autofocus>
+        <label class="remember"><input type="checkbox" id="rem" checked> Remember on this phone</label>
         <button type="submit" class="primary">Open trip</button>
         <p class="error" id="err">${esc(error || "")}</p>
-        <p class="small"><a href="${ROOT.href}?list=1">My trips</a></p>
+        <a class="quiet-link" href="${ROOT.href}?list=1">My trips</a>
       </form>`;
     $("#unlock").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -167,22 +191,43 @@
     const people = Object.fromEntries((trip.people || []).map((p) => [p.id, p]));
     const groups = Object.fromEntries((trip.groups || []).map((g) => [g.id, g]));
     const places = trip.places || {};
+    const days = trip.days || [];
     const prefKey = `trip:prefs:${slug}`;
     const checkKey = `trip:checks:${slug}`;
     const seenKey = `trip:seen:${slug}`;
-    const now = tripNow(trip.timezone);
-    const today = now.date;
-    let printing = false;
-    const todayIdx = (trip.days || []).findIndex((d) => d.date === today);
-    const prefs = Object.assign({ tab: "plan", person: "", showAll: false, day: 0 }, store.get(prefKey, {}));
+    const today = tripNow(trip.timezone).date;
+    const todayIdx = days.findIndex((d) => d.date === today);
+    const prefs = Object.assign({ tab: "plan", person: "", showAll: false, day: 0, asked: false }, store.get(prefKey, {}));
     if (todayIdx >= 0) prefs.day = todayIdx;
-    if (prefs.day >= (trip.days || []).length) prefs.day = 0;
-    const save = () => store.set(prefKey, { tab: prefs.tab, person: prefs.person, showAll: prefs.showAll, day: prefs.day });
+    if (prefs.day >= days.length) prefs.day = 0;
+    // Groups offered in "Whose plan": those marked pick:true, else the largest groups that split everyone with no overlap.
+    const pickGroups = (() => {
+      const all = trip.groups || [];
+      const marked = all.filter((g) => g.pick);
+      if (marked.length) return marked;
+      const left = new Set((trip.people || []).map((p) => p.id));
+      const out = [];
+      for (const g of [...all].sort((a, b) => b.members.length - a.members.length)) {
+        if (g.members.length && g.members.every((m) => left.has(m))) {
+          out.push(g);
+          g.members.forEach((m) => left.delete(m));
+        }
+      }
+      return out.length > 1 && !left.size ? out : [];
+    })();
+    const groupPick = (v) => (String(v).startsWith("g:") ? pickGroups.find((g) => "g:" + g.id === v) : null);
+    if (prefs.person && !people[prefs.person] && !groupPick(prefs.person)) prefs.person = "";
+    const ui = { sheet: !prefs.asked && (trip.people || []).length ? "who" : null, open: new Set(), printing: false };
+    const save = () => store.set(prefKey, prefs);
 
+    const selected = () => (groupPick(prefs.person) ? groupPick(prefs.person).members : [prefs.person]);
     const forPerson = (who) => {
       if (!prefs.person || !who || !who.length) return true;
-      return who.includes(prefs.person) || who.some((g) => groups[g] && groups[g].members.includes(prefs.person));
+      const sel = selected();
+      return who.some((w) => sel.includes(w) || (groups[w] && groups[w].members.some((m) => sel.includes(m))));
     };
+    const visible = (who) => prefs.showAll || forPerson(who);
+    const mine = (who) => prefs.person && who && who.length && forPerson(who);
     const whoLabel = (who) =>
       !who || !who.length ? "" : who.map((w) => (groups[w] ? groups[w].name : people[w] ? people[w].name : w)).join(", ");
     const mapUrl = (id) =>
@@ -191,98 +236,143 @@
       const m = String(t || "").match(/(\d{1,2}):(\d{2})/);
       return m ? +m[1] * 60 + +m[2] : null;
     };
-    const badge = (s) => (s && STATUS[s] ? `<span class="badge s-${s}">${STATUS[s]}</span>` : "");
     const tel = (p) => "tel:" + String(p).replace(/[^\d+]/g, "");
+    const status = (s) => (s && STATUS[s] ? `<span class="st st-${s}">${STATUS[s]}</span>` : "");
+    const planName = () => {
+      if (!prefs.person) return "Everyone's plan";
+      const g = groupPick(prefs.person);
+      return g ? `${g.name} plan` : `${people[prefs.person].name}'s plan`;
+    };
 
-    function hiddenNote(hidden) {
+    function filterNote(hidden) {
       if (!prefs.person) return "";
-      if (prefs.showAll) return `<p class="hidden-note"><button class="link" data-act="toggle-all">Show only ${esc(people[prefs.person].name)}'s plan</button></p>`;
-      return hidden ? `<p class="hidden-note">${hidden} item${hidden > 1 ? "s" : ""} for others hidden. <button class="link" data-act="toggle-all">Show all</button></p>` : "";
+      if (prefs.showAll) return `<button class="soft-link" data-act="toggle-all">Show only ${esc(planName())}</button>`;
+      return hidden ? `<button class="soft-link" data-act="toggle-all">Show everyone's plan (${hidden} more)</button>` : "";
     }
-    const visible = (who) => prefs.showAll || forPerson(who);
-    const mine = (who) => prefs.person && who && who.length && forPerson(who);
+
+    function newsBanner() {
+      const latest = (trip.changes || [])[0];
+      if (!latest || store.get(seenKey, "") === latest.date) return "";
+      return `<div class="news">
+        <span class="news-ic">${ICON.sparkle}</span>
+        <div class="news-body"><b>What's new</b> <span class="muted">· ${esc(latest.date)}</span>
+          ${(latest.items || []).map((t) => `<div>${mdInline(t)}</div>`).join("")}</div>
+        <button class="icon-btn small" data-act="seen" aria-label="Dismiss">${ICON.close}</button>
+      </div>`;
+    }
 
     function planView() {
-      const days = trip.days || [];
       const d = days[prefs.day];
-      if (!d) return "<p>No days yet.</p>";
+      if (!d) return `<p class="muted">No days yet.</p>`;
       const items = d.items || [];
-      const shown = items.filter((it) => visible(it.who));
-      const hidden = items.length - shown.length;
+      const shown = items.map((it, i) => ({ it, key: `${prefs.day}:${i}` })).filter(({ it }) => visible(it.who));
       let nowIdx = -1, nextIdx = -1;
       if (d.date === today) {
         const nowM = tripNow(trip.timezone).mins;
-        shown.forEach((it, i) => {
+        shown.forEach(({ it }, i) => {
           const s = mins(it.time), e = mins(it.end);
-          if (s != null && s <= nowM && (e != null ? nowM < e : i === shown.length - 1 || mins(shown[i + 1].time) > nowM)) nowIdx = i;
+          const nextStart = i < shown.length - 1 ? mins(shown[i + 1].it.time) : null;
+          if (s != null && s <= nowM && (e != null ? nowM < e : nextStart == null || nextStart > nowM)) nowIdx = i;
           if (nextIdx < 0 && s != null && s > nowM) nextIdx = i;
         });
       }
       const chips = days
-        .map((x, i) => `<button class="chip ${i === prefs.day ? "on" : ""} ${x.date === today ? "today" : ""}" data-day="${i}">${esc(x.label)}</button>`)
+        .map((x, i) => {
+          const [dow, ...rest] = String(x.label).split(" ");
+          return `<button class="day ${i === prefs.day ? "on" : ""} ${x.date === today ? "today" : ""}" data-day="${i}">
+            <span>${esc(dow)}</span><b>${esc(rest.join(" "))}</b></button>`;
+        })
         .join("");
+      const parts = String(d.title || "").split(": ");
+      const kicker = parts.length > 1 ? parts[0] : "";
+      let heading = parts.length > 1 ? parts.slice(1).join(": ") : parts[0];
+      heading = heading.charAt(0).toUpperCase() + heading.slice(1);
       const rows = shown
-        .map((it, i) => {
-          const cls = [i === nowIdx ? "now" : "", i === nextIdx && nowIdx < 0 ? "next" : "", mine(it.who) ? "mine" : "", it.status === "optional" ? "opt" : "", it.status === "cancelled" ? "cancelled" : ""].join(" ");
-          const tag = i === nowIdx ? `<span class="badge s-now">Now</span>` : i === nextIdx && nowIdx < 0 ? `<span class="badge s-now">Next</span>` : "";
+        .map(({ it, key }, i) => {
+          const open = ui.open.has(key);
+          const hasMore = !!(it.notes || it.place);
+          const flag = i === nowIdx ? "now" : i === nextIdx && nowIdx < 0 ? "next" : "";
           const who = whoLabel(it.who);
-          const map = it.place ? `<a class="maplink" href="${mapUrl(it.place)}" target="_blank" rel="noopener">Map: ${esc(places[it.place].name)}</a>` : "";
-          return `<li class="item ${cls}">
-            <div class="time">${esc(it.time || "")}${it.end ? `<span>${esc(it.end)}</span>` : ""}</div>
-            <div class="body">
-              <div class="title">${esc(it.title)}</div>
-              <div class="meta">${tag}${who ? `<span class="who">${esc(who)}</span>` : ""}${badge(it.status)}</div>
-              ${it.notes ? `<div class="notes">${md(it.notes)}</div>` : ""}
-              ${map}
-            </div></li>`;
+          const meta = [
+            flag ? `<span class="st st-now">${flag === "now" ? "Now" : "Next"}</span>` : "",
+            status(it.status),
+            who ? `<span class="who">${esc(who)}</span>` : "",
+          ].join("");
+          return `<li class="tl ${flag} ${mine(it.who) ? "mine" : ""} ${it.status ? "s-" + it.status : ""}">
+            <div class="tl-time">${esc(it.time || "")}${it.end ? `<small>${esc(it.end)}</small>` : ""}</div>
+            <div class="tl-rail"><span></span></div>
+            <div class="tl-card ${hasMore ? "tappable" : ""} ${open ? "open" : ""}" ${hasMore ? `data-toggle="${key}"` : ""}>
+              <div class="tl-title">${esc(it.title)}</div>
+              ${meta.trim() ? `<div class="tl-meta">${meta}</div>` : ""}
+              ${open ? `${it.notes ? `<div class="notes">${md(it.notes)}</div>` : ""}
+                ${it.place ? `<a class="map-btn" href="${mapUrl(it.place)}" target="_blank" rel="noopener">${ICON.pin}<span>${esc(places[it.place].name)}</span></a>` : ""}` : ""}
+              ${hasMore ? `<span class="chev">${ICON.chevron}</span>` : ""}
+            </div>
+          </li>`;
         })
         .join("");
       return `
-        ${changesBanner()}
-        <div class="chips">${chips}</div>
-        <section class="day">
-          <h2>${esc(d.title)}</h2>
-          ${d.summary ? `<div class="summary">${md(d.summary)}</div>` : ""}
-          <ol class="items">${rows}</ol>
-          ${hiddenNote(hidden)}
-          ${d.night ? `<p class="night"><strong>Night:</strong> ${esc(d.night)}</p>` : ""}
-        </section>`;
+        ${newsBanner()}
+        <div class="days">${chips}</div>
+        <section class="day-head">
+          ${kicker ? `<div class="kicker">${esc(kicker)}</div>` : ""}
+          <h2>${esc(heading)}</h2>
+          ${d.summary ? `<div class="muted summary">${md(d.summary)}</div>` : ""}
+        </section>
+        <ol class="timeline">${rows}</ol>
+        ${filterNote(items.length - shown.length)}
+        ${d.night ? `<div class="night">${ICON.moon}<div><small>Tonight</small><b>${esc(d.night)}</b></div></div>` : ""}`;
     }
 
     function bookingsView() {
-      const all = trip.bookings || [];
-      const shown = all.filter((b) => visible(b.who));
-      const cards = shown
-        .map(
-          (b) => `<article class="card ${mine(b.who) ? "mine" : ""}">
-            <div class="card-head"><h3>${esc(b.title)}</h3>${badge(b.status)}</div>
-            ${b.when ? `<div class="when">${esc(b.when)}</div>` : ""}
-            <dl>
+      const all = (trip.bookings || []).map((b, i) => ({ b, key: `b:${i}` }));
+      const shown = all.filter(({ b }) => visible(b.who));
+      const card = ({ b, key }) => {
+        const open = ui.open.has(key);
+        return `<article class="bk tappable ${open ? "open" : ""} ${mine(b.who) ? "mine" : ""}" data-toggle="${key}">
+          <div class="bk-head"><div><div class="bk-title">${esc(b.title)}</div>${b.when ? `<div class="muted small">${esc(b.when)}</div>` : ""}</div>${status(b.status)}</div>
+          ${open ? `<dl>
               ${b.who && b.who.length ? `<dt>Who</dt><dd>${esc(whoLabel(b.who))}</dd>` : ""}
               ${b.ref ? `<dt>Ref</dt><dd>${esc(b.ref)}</dd>` : ""}
               ${b.ticket ? `<dt>Ticket</dt><dd>${esc(b.ticket)}</dd>` : ""}
-            </dl>
-            ${b.notes ? `<div class="notes">${md(b.notes)}</div>` : ""}
-          </article>`
-        )
-        .join("");
-      return `<p class="small">Reference numbers are partly hidden on purpose. The full tickets are with the person named under "Ticket".</p>${cards}${hiddenNote(all.length - shown.length)}`;
+            </dl>${b.notes ? `<div class="notes">${md(b.notes)}</div>` : ""}` : ""}
+          <span class="chev">${ICON.chevron}</span>
+        </article>`;
+      };
+      const done = shown.filter(({ b }) => b.status === "booked");
+      const pending = shown.filter(({ b }) => b.status !== "booked");
+      return `
+        ${done.length ? `<h2 class="section">Booked</h2>${done.map(card).join("")}` : ""}
+        ${pending.length ? `<h2 class="section">Still being arranged</h2>${pending.map(card).join("")}` : ""}
+        <p class="muted small center">Reference numbers are partly hidden on purpose. Tap a booking to see who has the ticket.</p>
+        ${filterNote(all.length - shown.length)}`;
     }
 
     function infoView() {
       const contacts = (trip.contacts || [])
-        .map((c) => `<li><a class="call" href="${tel(c.phone)}">${esc(c.phone)}</a><div><strong>${esc(c.name)}</strong>${c.role ? `<span class="small"> · ${esc(c.role)}</span>` : ""}</div></li>`)
+        .map(
+          (c) => `<a class="contact" href="${tel(c.phone)}">
+            <span class="call-ic">${ICON.phone}</span>
+            <span class="contact-text"><b>${esc(c.name)}</b><small>${esc([c.role, c.phone].filter(Boolean).join(" · "))}</small></span></a>`
+        )
         .join("");
       const sections = (trip.info || [])
-        .map((s, i) => `<details ${i === 0 ? "open" : ""}><summary>${esc(s.title)}</summary><div class="notes">${md(s.body)}</div></details>`)
+        .map((s) => `<details class="acc"><summary>${esc(s.title)}<span class="chev">${ICON.chevron}</span></summary><div class="notes">${md(s.body)}</div></details>`)
         .join("");
+      const history = (trip.changes || []).length
+        ? `<details class="acc"><summary>All updates<span class="chev">${ICON.chevron}</span></summary><div class="notes">${trip.changes
+            .map((c) => `<p><b>${esc(c.date)}</b></p><ul>${(c.items || []).map((t) => `<li>${mdInline(t)}</li>`).join("")}</ul>`)
+            .join("")}</div></details>`
+        : "";
       const placeList = Object.entries(places)
         .map(([id, p]) => `<li><a href="${mapUrl(id)}" target="_blank" rel="noopener">${esc(p.name)}</a></li>`)
         .join("");
       return `
-        ${contacts ? `<section><h2>Phone numbers</h2><ul class="contacts">${contacts}</ul></section>` : ""}
-        <section><h2>Good to know</h2>${sections}${historyView()}</section>
-        ${placeList ? `<details><summary>All places (open in Maps)</summary><ul class="places">${placeList}</ul></details>` : ""}`;
+        ${contacts ? `<h2 class="section">Phone numbers</h2><div class="group">${contacts}</div>` : ""}
+        <h2 class="section">Good to know</h2>
+        <div class="group">${sections}${history}
+          ${placeList ? `<details class="acc"><summary>All places on the map<span class="chev">${ICON.chevron}</span></summary><ul class="places">${placeList}</ul></details>` : ""}
+        </div>`;
     }
 
     function checklistView() {
@@ -296,37 +386,24 @@
           const rows = items
             .map((it) => {
               const k = `${l.id}|${it.text}`;
-              return `<li><label class="check ${checks[k] ? "done" : ""}"><input type="checkbox" data-check="${esc(k)}" ${checks[k] ? "checked" : ""}>
-                <span>${esc(it.text)}${it.due || it.who ? `<span class="small"> ${[it.due, whoLabel(it.who)].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</span></label></li>`;
+              const sub = [it.due, whoLabel(it.who)].filter(Boolean).join(" · ");
+              return `<label class="ck ${checks[k] ? "done" : ""}"><input type="checkbox" data-check="${esc(k)}" ${checks[k] ? "checked" : ""}>
+                <span class="box"></span><span class="ck-text">${esc(it.text)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></label>`;
             })
             .join("");
-          return `<section><h2>${esc(l.title)} <span class="small">${done}/${items.length}</span></h2><ul class="checklist">${rows}</ul></section>`;
+          return `<section class="list">
+            <div class="list-head"><h2>${esc(l.title)}</h2><span class="muted small">${done} of ${items.length}</span></div>
+            <div class="progress"><span style="width:${Math.round((100 * done) / items.length)}%"></span></div>
+            ${rows}</section>`;
         })
         .join("");
-      return `<p class="small">Ticks are saved on this phone only.</p>${lists}${hiddenNote(hidden)}`;
+      return `${lists}<p class="muted small center">Ticks are saved on this phone only.</p>${filterNote(hidden)}`;
     }
 
-    // trip.changes is newest first: [{ date, items: [...] }]. The banner shows the newest until dismissed.
-    function changesBanner() {
-      const latest = (trip.changes || [])[0];
-      if (!latest || store.get(seenKey, "") === latest.date) return "";
-      return `<div class="changes"><strong>What changed (${esc(latest.date)})</strong>
-        <ul>${(latest.items || []).map((t) => `<li>${md(t).replace(/^<p>|<\/p>$/g, "")}</li>`).join("")}</ul>
-        <button class="link" data-act="seen">Got it</button></div>`;
-    }
-
-    function historyView() {
-      const all = trip.changes || [];
-      if (!all.length) return "";
-      return `<details><summary>All changes</summary>${all
-        .map((c) => `<p><strong>${esc(c.date)}</strong></p><ul>${(c.items || []).map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`)
-        .join("")}</details>`;
-    }
-
-    // Everything on one page for printing or saving as PDF; follows the "Show plan for" choice.
+    // Everything on one page for printing or saving as PDF; follows the "whose plan" choice.
     function printView() {
-      const who = prefs.person ? ` · plan for ${esc(people[prefs.person].name)}` : "";
-      const days = (trip.days || [])
+      const who = prefs.person ? ` · ${esc(planName())}` : "";
+      const dayHtml = days
         .map((d) => {
           const rows = (d.items || [])
             .filter((it) => forPerson(it.who))
@@ -350,13 +427,43 @@
         <article class="printout">
           <h1>${esc(trip.title)}</h1>
           <p class="small">${esc(trip.subtitle || "")}${who}${trip.updated ? ` · updated ${esc(trip.updated)}` : ""}</p>
-          ${days}
+          ${dayHtml}
           ${contacts ? `<section class="pday"><h2>Phone numbers</h2><ul>${contacts}</ul></section>` : ""}
         </article>`;
     }
 
+    function sheet() {
+      if (ui.sheet === "who") {
+        const btn = (id, label, cls = "") =>
+          `<button class="name ${cls} ${id === prefs.person ? "on" : ""}" data-person="${esc(id)}">${esc(label)}</button>`;
+        const names = [btn("", "Everyone")]
+          .concat(pickGroups.map((g) => btn("g:" + g.id, g.name, "grp")))
+          .concat(pickGroups.length ? [`<p class="names-label">Or one person</p>`] : [])
+          .concat((trip.people || []).map((p) => btn(p.id, p.name)))
+          .join("");
+        return `<div class="sheet-bg" data-act="close"></div>
+          <div class="sheet" role="dialog" aria-label="Whose plan">
+            <div class="grab"></div>
+            <h2>Whose plan should we show?</h2>
+            <p class="muted">Pick a group or one person. Change it any time from the top.</p>
+            <div class="names">${names}</div>
+          </div>`;
+      }
+      if (ui.sheet === "menu") {
+        return `<div class="sheet-bg" data-act="close"></div>
+          <div class="sheet" role="dialog" aria-label="Menu">
+            <div class="grab"></div>
+            <a class="menu-row" href="${ROOT.href}?list=1">${ICON.trips}<span>My trips</span></a>
+            <button class="menu-row" data-act="size">${ICON.text}<span>Text size</span><em>${SIZE_NAMES[sizeIdx()]}</em></button>
+            <button class="menu-row" data-act="print">${ICON.print}<span>Print or save as PDF</span></button>
+            <button class="menu-row" data-act="lock">${ICON.lock}<span>Lock this trip on this phone</span></button>
+          </div>`;
+      }
+      return "";
+    }
+
     function draw() {
-      if (printing) {
+      if (ui.printing) {
         app.innerHTML = printView();
         return;
       }
@@ -366,61 +473,76 @@
         ["info", "Info"],
         ["checklist", "Checklist"],
       ];
-      const personOpts = [`<option value="">Everyone</option>`]
-        .concat((trip.people || []).map((p) => `<option value="${esc(p.id)}" ${p.id === prefs.person ? "selected" : ""}>${esc(p.name)}</option>`))
-        .join("");
       const view = { plan: planView, bookings: bookingsView, info: infoView, checklist: checklistView }[prefs.tab] || planView;
       app.innerHTML = `
-        <header class="top">
-          <div class="top-row">
-            <a class="ghost" href="${ROOT.href}?list=1">My trips</a>
-            <span class="top-actions">
-              <button class="ghost" data-act="size" aria-label="Text size">A+</button>
-              <button class="ghost" data-act="print">Print</button>
-              <button class="ghost" data-act="lock">Lock</button>
-            </span>
+        <header class="hero">
+          <div class="hero-row">
+            <div><h1>${esc(trip.title)}</h1><div class="sub">${esc(trip.subtitle || "")}</div></div>
+            <button class="icon-btn" data-act="menu" aria-label="Menu">${ICON.more}</button>
           </div>
-          <h1>${esc(trip.title)}</h1>
-          <div class="sub">${esc(trip.subtitle || "")}${trip.updated ? ` · updated ${esc(trip.updated)}` : ""}</div>
-          <label class="person">Show plan for <select id="person">${personOpts}</select></label>
+          <button class="who-pill" data-act="who">${ICON.user}<span>${esc(planName())}</span>${ICON.chevron}</button>
         </header>
-        <nav class="tabs">${tabs.map(([id, name]) => `<button data-tab="${id}" class="${prefs.tab === id ? "on" : ""}">${name}</button>`).join("")}</nav>
         <main>${view()}</main>
-        <footer>Times are estimates. Changes are announced in the family WhatsApp group.</footer>`;
+        <p class="foot">Times are estimates${trip.updated ? ` · updated ${esc(trip.updated)}` : ""}</p>
+        <nav class="tabbar">${tabs
+          .map(([id, name]) => `<button data-tab="${id}" class="${prefs.tab === id ? "on" : ""}">${ICON[id]}<span>${name}</span></button>`)
+          .join("")}</nav>
+        ${sheet()}`;
     }
 
     app.onclick = (e) => {
-      const t = e.target.closest("[data-tab],[data-day],[data-act]");
+      if (e.target.closest("a")) return;
+      const t = e.target.closest("[data-tab],[data-day],[data-act],[data-person],[data-toggle]");
       if (!t) return;
-      if (t.dataset.tab) prefs.tab = t.dataset.tab;
-      else if (t.dataset.day) prefs.day = +t.dataset.day;
-      else if (t.dataset.act === "toggle-all") prefs.showAll = !prefs.showAll;
-      else if (t.dataset.act === "seen") store.set(seenKey, trip.changes[0].date);
-      else if (t.dataset.act === "size") {
-        store.set("trips:size", (store.get("trips:size", 0) + 1) % SIZES.length);
-        applySize();
-      } else if (t.dataset.act === "print") printing = true;
-      else if (t.dataset.act === "print-exit") printing = false;
-      else if (t.dataset.act === "do-print") return window.print();
-      else if (t.dataset.act === "lock") {
-        store.del(keyStoreName);
-        return lockScreen();
+      let scroll = false;
+      if (t.dataset.tab) {
+        prefs.tab = t.dataset.tab;
+        scroll = true;
+      } else if (t.dataset.day) {
+        prefs.day = +t.dataset.day;
+        scroll = true;
+      } else if (t.dataset.toggle) {
+        ui.open.has(t.dataset.toggle) ? ui.open.delete(t.dataset.toggle) : ui.open.add(t.dataset.toggle);
+      } else if (t.dataset.person !== undefined) {
+        prefs.person = t.dataset.person;
+        prefs.showAll = false;
+        prefs.asked = true;
+        ui.sheet = null;
+      } else {
+        const act = t.dataset.act;
+        if (act === "toggle-all") prefs.showAll = !prefs.showAll;
+        else if (act === "seen") store.set(seenKey, trip.changes[0].date);
+        else if (act === "who") ui.sheet = "who";
+        else if (act === "menu") ui.sheet = "menu";
+        else if (act === "close") {
+          ui.sheet = null;
+          prefs.asked = true;
+        } else if (act === "size") {
+          store.set("trips:size", (sizeIdx() + 1) % SIZES.length);
+          applySize();
+        } else if (act === "print") {
+          ui.printing = true;
+          ui.sheet = null;
+          scroll = true;
+        } else if (act === "print-exit") {
+          ui.printing = false;
+          scroll = true;
+        } else if (act === "do-print") return window.print();
+        else if (act === "lock") {
+          store.del(keyStoreName);
+          return lockScreen();
+        }
       }
       save();
       draw();
-      if (t.dataset.tab || t.dataset.day || t.dataset.act === "print" || t.dataset.act === "print-exit") window.scrollTo({ top: 0 });
+      if (scroll) window.scrollTo({ top: 0 });
     };
     app.onchange = (e) => {
-      if (e.target.id === "person") {
-        prefs.person = e.target.value;
-        prefs.showAll = false;
-      } else if (e.target.dataset.check) {
-        const checks = store.get(checkKey, {});
-        if (e.target.checked) checks[e.target.dataset.check] = true;
-        else delete checks[e.target.dataset.check];
-        store.set(checkKey, checks);
-      }
-      save();
+      if (!e.target.dataset.check) return;
+      const checks = store.get(checkKey, {});
+      if (e.target.checked) checks[e.target.dataset.check] = true;
+      else delete checks[e.target.dataset.check];
+      store.set(checkKey, checks);
       draw();
     };
     draw();
@@ -438,22 +560,24 @@
     }
     const cards = list
       .map(
-        (t) => `<li class="card trip">
-          <a href="${new URL(`t/${t.slug}/`, ROOT).href}"><h3>${esc(t.title)}</h3><div class="small">${esc(t.subtitle)}</div></a>
-          <button class="ghost" data-remove="${esc(t.slug)}">Remove</button></li>`
+        (t) => `<li class="trip-card">
+          <a href="${new URL(`t/${t.slug}/`, ROOT).href}"><b>${esc(t.title)}</b><small>${esc(t.subtitle)}</small></a>
+          <button class="ghost small" data-remove="${esc(t.slug)}">Remove</button></li>`
       )
       .join("");
     app.innerHTML = `
-      <header class="top"><h1>My trips</h1><div class="sub">Only trips opened on this phone are listed.</div></header>
-      <main>
-        ${cards ? `<ul class="trips">${cards}</ul>` : `<p>No trips here yet.</p>`}
-        <form class="card open-link" id="open">
-          <label for="link"><strong>Open a trip</strong><br><span class="small">Paste the trip link from WhatsApp.</span></label>
+      <div class="welcome wide">
+        <img class="app-icon" src="${new URL("icons/icon-192.png", ROOT).href}" alt="">
+        <h1>My trips</h1>
+        <p class="muted">Trips you've opened on this phone.</p>
+        ${cards ? `<ul class="trip-list">${cards}</ul>` : `<p class="muted">No trips here yet.</p>`}
+        <form class="open-link" id="open">
+          <label for="link"><b>Open a trip</b><small>Paste the trip link from WhatsApp.</small></label>
           <input id="link" type="url" inputmode="url" autocomplete="off" placeholder="https://…/t/…" required>
           <button type="submit" class="primary">Open</button>
           <p class="error" id="linkerr"></p>
         </form>
-      </main>`;
+      </div>`;
     $("#open").addEventListener("submit", (e) => {
       e.preventDefault();
       const text = $("#link").value.trim();

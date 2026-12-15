@@ -24,7 +24,7 @@ Top level: `schema` (1), `slug`, `title`, `subtitle`, `timezone` (IANA, e.g. `As
 |---|---|---|
 | `changes` | `[{date, items: [text]}]`, newest first | The newest entry shows as a banner until dismissed; all entries are listed under Info |
 | `people` | `[{id, name}]` | ids are lowercase, stable across trips |
-| `groups` | `[{id, name, members: [personId]}]` | e.g. "Bengaluru 7"; used in `who` |
+| `groups` | `[{id, name, members: [personId], pick?}]` | e.g. "Bengaluru 7"; used in `who`. `pick: true` puts the group in the "Whose plan" picker. If no group has it, the picker shows the largest groups that split everyone with no overlap, or no groups if they don't |
 | `places` | `{id: {name, q}}` | `q` is the Google Maps search text |
 | `days[]` | `{date: "YYYY-MM-DD", label, title, summary, night, items}` | `summary` supports the small markdown below |
 | `days[].items[]` | `{time, end, title, who, place, status, notes}` | `time` "HH:MM" (a leading "~" is fine). Leave out `who` for everyone |
@@ -43,4 +43,6 @@ Top level: `schema` (1), `slug`, `title`, `subtitle`, `timezone` (IANA, e.g. `As
 - **Old copy offline:** a phone shows its cached copy until it opens the app online once. The "updated" date in the header tells people which version they have.
 - **The build refuses 12-digit numbers** (to catch Aadhaar). Mask them; don't work around the check.
 - **Browser screenshots in the Cursor browser tool lag one frame** after DOM changes. Take a second screenshot before concluding something didn't render.
+- **Phone-size testing:** don't use `Emulation.setDeviceMetricsOverride` (screenshots stop refreshing). Instead put a temporary `docs/_phone.html` with two 390×800 iframes of the test trip, drive them through `iframe.contentDocument` (same origin), and resize the iframes by 1px before each screenshot to force a repaint. Delete the file afterwards.
+- **Test builds:** copy the trip JSON to `trips/_uitest.json` with slug `uitest00`, build with `TRIP_PASSWORD=<throwaway>`, then delete both the JSON and `docs/t/uitest00`. Never rebuild a real trip for testing; that would replace the owner's password.
 - **Don't put the password in any file, commit message or chat.** `TRIP_PASSWORD=… node build.mjs` exists for testing with throwaway passwords only.
