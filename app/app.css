@@ -118,6 +118,21 @@ main { padding: 1rem 1rem calc(var(--tabbar) + 2.5rem + env(safe-area-inset-bott
 .tabbar button svg { width: 1.5rem; height: 1.5rem; }
 .tabbar button.on { color: var(--accent); }
 
+.android .tabbar {
+  position: sticky;
+  top: 0;
+  bottom: auto;
+  margin-top: 0.6rem;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0;
+}
+.android .tabbar button { height: 3.4rem; position: relative; }
+.android .tabbar button.on::after { content: ""; position: absolute; left: 25%; right: 25%; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
+.android main { padding-bottom: 2.5rem; }
+.android .foot { margin-top: -1.5rem; padding-bottom: 1.5rem; }
+.android .sheet { padding-bottom: 4rem; }
+
 /* What's new */
 .news {
   display: flex;

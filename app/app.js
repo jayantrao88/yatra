@@ -2,9 +2,10 @@
   const $ = (sel, el = document) => el.querySelector(sel);
   const app = $("#app");
   const ROOT = new URL(document.body.dataset.root || "./", location.href);
-  // Android draws viewport-fit=cover pages under its navigation bar without reporting the inset,
-  // which hides the bottom tab bar. Only iOS needs cover (for the notch and home indicator).
+  // Android can draw pages under its navigation buttons without reporting the inset, which hides a
+  // bottom bar, so Android gets the tabs stuck to the top instead. Only iOS needs viewport-fit=cover.
   if (/Android/i.test(navigator.userAgent)) {
+    document.documentElement.classList.add("android");
     const vp = $('meta[name="viewport"]');
     if (vp) vp.content = vp.content.replace(/,\s*viewport-fit=cover/, "");
   }
@@ -488,11 +489,11 @@
           </div>
           <button class="who-pill" data-act="who">${ICON.user}<span>${esc(planName())}</span>${ICON.chevron}</button>
         </header>
-        <main>${view()}</main>
-        <p class="foot">Times are estimates${trip.updated ? ` · updated ${esc(trip.updated)}` : ""}</p>
         <nav class="tabbar">${tabs
           .map(([id, name]) => `<button data-tab="${id}" class="${prefs.tab === id ? "on" : ""}">${ICON[id]}<span>${name}</span></button>`)
           .join("")}</nav>
+        <main>${view()}</main>
+        <p class="foot">Times are estimates${trip.updated ? ` · updated ${esc(trip.updated)}` : ""}</p>
         ${sheet()}`;
     }
 
