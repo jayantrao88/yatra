@@ -28,7 +28,7 @@ Top level: `schema` (1), `slug`, `title`, `subtitle`, `timezone` (IANA, e.g. `As
 | `places` | `{id: {name, q}}` | `q` is the Google Maps search text |
 | `days[]` | `{date: "YYYY-MM-DD", label, title, summary, night, items}` | `summary` supports the small markdown below |
 | `days[].items[]` | `{time, end, title, who, place, status, notes}` | `time` "HH:MM" (a leading "~" is fine). Leave out `who` for everyone |
-| `bookings[]` | `{title, when, who, status, ref, ticket, notes}` | `ref` must be masked; `ticket` says who holds it |
+| `bookings[]` | `{title, when, who, status, ref, ticket, notes, qr?}` | `ref` must be masked; `ticket` says who holds it. `qr` is a PNG as base64 (no `data:` prefix). The app shows it on the booking and on the printout. It rides inside the encrypted page, so never put the image in a committed file |
 | `contacts[]` | `{name, role, phone}` | becomes a tap-to-call button |
 | `info[]` | `{title, body}` | collapsible sections |
 | `checklists[]` | `{id, title, items: [{text, who, due}]}` | ticks are saved per phone, keyed by item text |

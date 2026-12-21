@@ -332,6 +332,11 @@
         ${d.night ? `<div class="night">${ICON.moon}<div><small>Tonight</small><b>${esc(d.night)}</b></div></div>` : ""}`;
     }
 
+    const qrImg = (b) =>
+      /^[A-Za-z0-9+/]+=*$/.test(b.qr || "")
+        ? `<img class="qr" alt="Ticket QR code" src="data:image/png;base64,${b.qr}"><p class="muted small qr-note">At the gate. Carry the printed ticket too.</p>`
+        : "";
+
     function bookingsView() {
       const all = (trip.bookings || []).map((b, i) => ({ b, key: `b:${i}` }));
       const shown = all.filter(({ b }) => visible(b.who));
@@ -343,7 +348,7 @@
               ${b.who && b.who.length ? `<dt>Who</dt><dd>${esc(whoLabel(b.who))}</dd>` : ""}
               ${b.ref ? `<dt>Ref</dt><dd>${esc(b.ref)}</dd>` : ""}
               ${b.ticket ? `<dt>Ticket</dt><dd>${esc(b.ticket)}</dd>` : ""}
-            </dl>${b.notes ? `<div class="notes">${md(b.notes)}</div>` : ""}` : ""}
+            </dl>${b.notes ? `<div class="notes">${md(b.notes)}</div>` : ""}${qrImg(b)}` : ""}
           <span class="chev">${ICON.chevron}</span>
         </article>`;
       };
@@ -352,7 +357,7 @@
       return `
         ${done.length ? `<h2 class="section">Booked</h2>${done.map(card).join("")}` : ""}
         ${pending.length ? `<h2 class="section">Still being arranged</h2>${pending.map(card).join("")}` : ""}
-        <p class="muted small center">Reference numbers are partly hidden on purpose. Tap a booking to see who has the ticket.</p>
+        <p class="muted small center">Tap a booking for its QR code. Carry the printed ticket too: phones are not allowed inside the temple.</p>
         ${filterNote(all.length - shown.length)}`;
     }
 
@@ -427,6 +432,10 @@
         })
         .join("");
       const contacts = (trip.contacts || []).map((c) => `<li>${esc(c.name)}: <strong>${esc(c.phone)}</strong></li>`).join("");
+      const qrCards = (trip.bookings || [])
+        .filter((b) => forPerson(b.who) && qrImg(b))
+        .map((b) => `<div class="pqr">${qrImg(b)}<div><strong>${esc(b.title)}</strong>${b.who && b.who.length ? `<div class="small">${esc(whoLabel(b.who))}</div>` : ""}</div></div>`)
+        .join("");
       return `
         <div class="noprint print-bar">
           <button class="primary" data-act="do-print">Print / Save as PDF</button>
@@ -436,6 +445,7 @@
           <h1>${esc(trip.title)}</h1>
           <p class="small">${esc(trip.subtitle || "")}${who}${trip.updated ? ` · updated ${esc(trip.updated)}` : ""}</p>
           ${dayHtml}
+          ${qrCards ? `<section class="pday"><h2>Ticket QR codes</h2><p class="small">Show these at the gate, and still carry the printed ticket. Phones are not allowed inside the temple.</p>${qrCards}</section>` : ""}
           ${contacts ? `<section class="pday"><h2>Phone numbers</h2><ul>${contacts}</ul></section>` : ""}
         </article>`;
     }
