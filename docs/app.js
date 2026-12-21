@@ -332,10 +332,20 @@
         ${d.night ? `<div class="night">${ICON.moon}<div><small>Tonight</small><b>${esc(d.night)}</b></div></div>` : ""}`;
     }
 
-    const qrImg = (b) =>
-      /^[A-Za-z0-9+/]+=*$/.test(b.qr || "")
-        ? `<img class="qr" alt="Ticket QR code" src="data:image/png;base64,${b.qr}"><p class="muted small qr-note">At the gate. Carry the printed ticket too.</p>`
-        : "";
+    const b64 = (s) => /^[A-Za-z0-9+/]+={0,2}$/.test(s || "");
+    const qrImg = (b) => {
+      const list = [];
+      if (b64(b.qr)) list.push({ qr: b.qr, wide: !!b.qrWide });
+      for (const c of b.codes || []) if (c && b64(c.qr)) list.push(c);
+      if (!list.length) return "";
+      const imgs = list
+        .map(
+          (c) =>
+            `${c.label ? `<p class="qr-label">${esc(c.label)}</p>` : ""}<img class="qr${c.wide ? " bar" : ""}" alt="Ticket code" src="data:image/png;base64,${c.qr}">`
+        )
+        .join("");
+      return `${imgs}<p class="muted small qr-note">At the counter. Carry the printed ticket too.</p>`;
+    };
 
     function bookingsView() {
       const all = (trip.bookings || []).map((b, i) => ({ b, key: `b:${i}` }));
