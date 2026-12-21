@@ -36,6 +36,16 @@ Top level: `schema` (1), `slug`, `title`, `subtitle`, `timezone` (IANA, e.g. `As
 - `status`: `booked`, `todo` ("To book"), `arrange`, `tbd` ("To decide"), `optional`, `cancelled`.
 - Small markdown in `notes`, `summary`, `body` and change items: `**bold**`, lines starting with `- ` become bullets, `[text](https://…)` links, `\n` for new lines.
 
+## Ticket codes (every trip, without being asked)
+When a ticket or receipt is added, or a booking is marked booked:
+
+1. Scan every page of the file for a QR code, a Code 128 barcode, or a PDF417 boarding code.
+2. Redraw a QR or a Code 128, then scan the new image. It must read back the same text. For a PDF417, crop the code off the ticket itself and scan that crop; a redrawn PDF417 often will not scan.
+3. Put the PNG on that booking as base64 with no `data:` prefix. One square code is `qr`. A linear barcode or a PDF417 also sets `qrWide: true`. Several tickets on one booking use `codes: [{label, qr, wide}]`, with a label naming who that code is for.
+4. Leave `ref` masked. The image may contain the full PNR or receipt number. That is the point of the code, and it stays inside the encrypted page.
+5. If the file has no code, say so. Do not invent one.
+6. Never write the code's text, or the image, into a committed file, a handoff, or the chat.
+
 ## Gotchas
 - **Icons:** `app/icons/icon-{180,192,512}.png` are hand-made (gopuram). The build only draws a fallback pin if one is missing. Phones keep the icon from when it was added; re-add to see a change.
 - **Secure page needed:** the unlock uses the browser's crypto, which only works on https or localhost. `file://` won't work.
